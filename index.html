@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b7a59">
+  <title>Jurnalul meu – Calorii & Sală</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css?v=4">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1>Jurnalul meu</h1>
+      <span id="todayLabel" class="topbar-date"></span>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= MÂNCARE ================= -->
+    <section id="tab-food" class="tab active">
+
+      <div class="card summary">
+        <div class="summary-top">
+          <div class="ring-wrap">
+            <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+              <circle class="ring-bg" cx="60" cy="60" r="52"/>
+              <circle class="ring-fill" id="ringFill" cx="60" cy="60" r="52"/>
+            </svg>
+            <div class="ring-center" id="remainingBox">
+              <span class="ring-num" id="remaining">–</span>
+              <span class="ring-label" id="remainingLabel">Rămân</span>
+              <span class="ring-unit">kcal</span>
+            </div>
+          </div>
+          <div class="summary-side">
+            <div class="stat">
+              <div class="muted small">Mâncat azi</div>
+              <div class="big"><span id="consumed">0</span><span class="muted unit"> kcal</span></div>
+            </div>
+            <div class="stat">
+              <div class="muted small">Țintă zilnică</div>
+              <div class="stat-val"><span id="target">–</span><span class="muted unit"> kcal</span></div>
+            </div>
+            <div class="progress"><div id="progressBar" class="progress-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="macros">
+          <div class="macro">
+            <div class="macro-top"><span class="macro-name"><i class="dot prot"></i>Proteine</span><span class="small macro-val" id="mProt">0 / – g</span></div>
+            <div class="macro-bar"><div class="macro-fill prot" id="mProtBar"></div></div>
+          </div>
+          <div class="macro">
+            <div class="macro-top"><span class="macro-name"><i class="dot carb"></i>Carbohidrați</span><span class="small macro-val" id="mCarb">0 / – g</span></div>
+            <div class="macro-bar"><div class="macro-fill carb" id="mCarbBar"></div></div>
+          </div>
+          <div class="macro">
+            <div class="macro-top"><span class="macro-name"><i class="dot fat"></i>Grăsimi</span><span class="small macro-val" id="mFat">0 / – g</span></div>
+            <div class="macro-bar"><div class="macro-fill fat" id="mFatBar"></div></div>
+          </div>
+        </div>
+        <p id="macroNote" class="hint hidden">Unele intrări nu au macronutrienți, deci suma lor este parțială.</p>
+
+        <p id="noProfileHint" class="hint hidden">
+          Completează profilul ca să vezi necesarul zilnic de calorii.
+          <button type="button" class="link" data-goto="profile">Mergi la profil</button>
+        </p>
+        <p id="overHint" class="hint warn hidden"></p>
+      </div>
+
+      <div class="card steps-card">
+        <div class="steps-top">
+          <div class="steps-info">
+            <div class="card-head">
+              <h2>Pași azi</h2>
+              <span class="chip soft-blue" id="stepsPct">0% din țintă</span>
+            </div>
+            <div class="big"><span id="stepsCount">0</span><span class="muted unit"> / <span id="stepsTarget">8000</span> pași</span></div>
+          </div>
+          <div class="steps-ico" aria-hidden="true">👟</div>
+        </div>
+        <div class="progress steps-bar"><div id="stepsBar" class="progress-fill steps"></div></div>
+        <div class="steps-actions">
+          <button type="button" class="chip-btn" data-step-add="500">+500</button>
+          <button type="button" class="chip-btn" data-step-add="1000">+1000</button>
+          <button type="button" class="chip-btn" data-step-add="2500">+2500</button>
+          <input id="stepsInput" class="steps-input" type="number" inputmode="numeric" min="0" step="1" placeholder="Total" aria-label="Total pași azi">
+        </div>
+        <p class="hint" id="stepsHint">Scrie totalul de pe telefon sau adaugă rapid. Pagina nu poate citi senzorii telefonului.</p>
+        <p class="hint hidden" id="stepsConnectRow"><button type="button" class="link" id="stepsConnect">Conectează pașii din telefon (Health Connect)</button></p>
+      </div>
+
+      <div class="card water-card">
+        <div class="card-head">
+          <h2>Apă azi</h2>
+          <span class="chip soft-blue" id="waterPct">0% din țintă</span>
+        </div>
+        <div class="steps-top">
+          <div class="steps-info">
+            <div class="big"><span id="waterCount">0</span><span class="muted unit"> / <span id="waterTarget">2000</span> ml</span></div>
+            <p class="hint water-hint" id="waterGlasses">0 pahare din 8</p>
+          </div>
+          <div class="steps-ico water-ico" aria-hidden="true">💧</div>
+        </div>
+        <div class="progress water-bar"><div id="waterBar" class="progress-fill water"></div></div>
+        <div class="steps-actions water-actions">
+          <button type="button" class="chip-btn water-chip" data-water-add="250">+250 ml</button>
+          <button type="button" class="chip-btn water-chip" data-water-add="500">+500 ml</button>
+          <button type="button" class="chip-btn water-chip" data-water-add="750">+750 ml</button>
+        </div>
+        <p class="hint">Un pahar = 250 ml. <button type="button" class="link" id="waterReset">Resetează apa de azi</button></p>
+      </div>
+
+      <div class="card supp-card">
+        <div class="card-head">
+          <h2>Suplimente</h2>
+          <span class="chip" id="suppCount">0/0 azi</span>
+        </div>
+        <ul id="suppList" class="list"></ul>
+        <p id="suppEmpty" class="empty">Adaugă suplimentele și ora la care le iei. Îți amintesc eu.</p>
+        <form id="suppForm" class="supp-form" autocomplete="off">
+          <input id="suppName" type="text" placeholder="Ex: Creatină" maxlength="40" aria-label="Nume supliment">
+          <input id="suppTime" type="time" value="08:00" aria-label="Ora de luare">
+          <button type="submit" class="btn primary btn-sm">Adaugă</button>
+        </form>
+        <p class="hint">Îți amintesc la ora setată: o fereastră cât timp pagina e deschisă, iar pe telefon și o notificare.</p>
+      </div>
+
+      <div class="card">
+        <h2>Adaugă mâncare</h2>
+        <form id="foodForm" autocomplete="off">
+          <div class="field">
+            <span>Nume</span>
+            <input id="foodName" type="text" placeholder="Ex: Piept de pui cu orez" maxlength="60">
+          </div>
+
+          <div class="field">
+            <span>Ingrediente cu gramaje</span>
+            <textarea id="foodIngredients" rows="2" maxlength="500" placeholder="Ex: 200 g piept de pui, 150 g orez fiert, 15 g ulei de măsline"></textarea>
+            <button type="button" id="aiEstimate" class="btn ghost ai-btn block" title="Estimează caloriile cu AI">✨ Estimează caloriile cu AI</button>
+            <p class="hint">Scrie ce mănânci, cu grame dacă știi. AI calculează caloriile și macronutrienții din ingrediente sau din poză. Nu trebuie să știi caloriile.</p>
+          </div>
+
+          <div class="field">
+            <span>Masă obișnuită (opțional)</span>
+            <div class="row">
+              <select id="mealSelect" aria-label="Masă obișnuită"></select>
+              <button type="button" id="mealDelete" class="btn ghost danger hidden">Șterge</button>
+            </div>
+          </div>
+
+          <div class="row2">
+            <label class="field hidden" id="qtyWrap">
+              <span>Porții</span>
+              <input id="foodQty" type="number" inputmode="decimal" step="0.25" min="0.25" value="1">
+            </label>
+            <label class="field">
+              <span>Calorii (kcal)</span>
+              <input id="foodCal" type="number" inputmode="numeric" step="1" min="0" placeholder="Ex: 550">
+            </label>
+          </div>
+
+          <div class="row3 macro-inputs">
+            <label class="mini"><span>Proteine (g)</span><input id="foodProt" type="number" inputmode="numeric" step="1" min="0" placeholder="opțional"></label>
+            <label class="mini"><span>Carbohidrați (g)</span><input id="foodCarb" type="number" inputmode="numeric" step="1" min="0" placeholder="opțional"></label>
+            <label class="mini"><span>Grăsimi (g)</span><input id="foodFat" type="number" inputmode="numeric" step="1" min="0" placeholder="opțional"></label>
+          </div>
+
+          <div class="photo-row">
+            <label class="btn ghost photo-btn">
+              📷 Adaugă poză
+              <input id="foodPhoto" type="file" accept="image/*" hidden>
+            </label>
+            <div id="photoPreviewWrap" class="photo-preview hidden">
+              <img id="photoPreview" alt="Previzualizare poză">
+              <button type="button" id="photoRemove" class="icon-btn" title="Scoate poza" aria-label="Scoate poza">✕</button>
+            </div>
+          </div>
+
+          <p id="aiStatus" class="hint hidden" role="status"></p>
+
+          <div class="actions">
+            <button type="submit" class="btn primary">Adaugă</button>
+            <button type="button" id="saveMealBtn" class="btn ghost">Salvează ca masă obișnuită</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Mâncarea de azi</h2>
+        <ul id="foodList" class="list"></ul>
+        <p id="foodEmpty" class="empty">Nicio intrare încă. Adaugă primul aliment.</p>
+      </div>
+    </section>
+
+    <!-- ================= SALĂ ================= -->
+    <section id="tab-gym" class="tab">
+      <div class="card">
+        <h2>Antrenament nou</h2>
+        <form id="workoutForm" autocomplete="off">
+          <label class="field">
+            <span>Data</span>
+            <input id="workoutDate" type="date" required>
+          </label>
+
+          <div id="exerciseRows"></div>
+
+          <button type="button" id="addExercise" class="btn ghost block">+ Adaugă exercițiu</button>
+
+          <div class="actions">
+            <button type="submit" class="btn primary">Salvează antrenamentul</button>
+          </div>
+          <p class="hint">Scrie greutatea în kg, repetările și bifează seriile făcute. După fiecare bifă pornește pauza.</p>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Antrenamente</h2>
+        <ul id="workoutList" class="list"></ul>
+        <p id="workoutEmpty" class="empty">Niciun antrenament încă. Adaugă primul.</p>
+      </div>
+    </section>
+
+    <!-- ================= PROGRES ================= -->
+    <section id="tab-progress" class="tab">
+      <div class="card">
+        <div class="card-head">
+          <h2>Calorii – 7 zile</h2>
+          <span class="chip" id="weekAvg">–</span>
+        </div>
+        <div id="calChart" class="chart" aria-label="Grafic calorii ultimele 7 zile"></div>
+        <p id="calChartNote" class="hint"></p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Progres la sală</h2>
+          <span class="chip hidden" id="gymGain">–</span>
+        </div>
+        <label class="field" id="gymSelectWrap">
+          <span>Exercițiul</span>
+          <select id="gymExercise"></select>
+        </label>
+        <div id="gymChart" class="line-chart" aria-label="Grafic greutăți la sală"></div>
+        <p id="gymSummary" class="hint"></p>
+        <p id="gymEmpty" class="empty hidden">Adaugă antrenamente cu greutate în kg (la Sală) ca să vezi cum crește forța.</p>
+      </div>
+
+      <div class="card">
+        <h2>Rezumatul săptămânii cu AI</h2>
+        <p class="muted small intro">
+          Asistentul se uită la mesele, apa, pașii și antrenamentele din ultimele 7 zile și îți scrie un scurt rezumat cu 2–3 sfaturi.
+          Datele (sumele pe zile și antrenamentele) ajung la Google Gemini, cu cheia ta.
+        </p>
+        <button type="button" id="weeklyBtn" class="btn primary block">Fă rezumatul săptămânii</button>
+        <p id="weeklyStatus" class="hint hidden" role="status"></p>
+        <div id="weeklyBox" class="weekly-box hidden">
+          <p id="weeklyText" class="weekly-text"></p>
+          <ul id="weeklyTips" class="tips"></ul>
+          <p id="weeklyWhen" class="muted small weekly-when"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PROFIL ================= -->
+    <section id="tab-profile" class="tab">
+      <div class="card">
+        <h2>Profilul meu</h2>
+        <p class="muted small intro">
+          Datele de aici servesc doar la calculul necesarului zilnic de calorii. Rămân doar în acest browser.
+        </p>
+        <form id="profileForm" autocomplete="off">
+          <div class="field">
+            <span>Sex</span>
+            <div class="segmented">
+              <label><input type="radio" name="sex" value="m" checked><span>Bărbat</span></label>
+              <label><input type="radio" name="sex" value="f"><span>Femeie</span></label>
+            </div>
+          </div>
+
+          <div class="row2">
+            <label class="field">
+              <span>Vârstă (ani)</span>
+              <input id="pAge" type="number" inputmode="numeric" min="10" max="100" step="1" value="25" required>
+            </label>
+            <label class="field">
+              <span>Înălțime (cm)</span>
+              <input id="pHeight" type="number" inputmode="numeric" min="100" max="250" step="1" value="175" required>
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Greutate (kg)</span>
+            <input id="pWeight" type="number" inputmode="decimal" min="30" max="300" step="0.1" value="75" required>
+          </label>
+
+          <label class="field">
+            <span>Nivel de activitate</span>
+            <select id="pActivity">
+              <option value="1.2">Sedentar – puțin sau deloc sport</option>
+              <option value="1.375" selected>Ușor activ – sport 1–3 zile pe săptămână</option>
+              <option value="1.55">Moderat activ – sport 3–5 zile pe săptămână</option>
+              <option value="1.725">Foarte activ – sport 6–7 zile pe săptămână</option>
+              <option value="1.9">Extrem de activ – muncă fizică + sport zilnic</option>
+            </select>
+          </label>
+
+          <label class="field">
+            <span>Obiectiv</span>
+            <select id="pGoal">
+              <option value="-500">Slăbit – minus 500 kcal pe zi</option>
+              <option value="-250">Slăbit ușor – minus 250 kcal pe zi</option>
+              <option value="0" selected>Menținere – la fel</option>
+              <option value="250">Creștere ușoară – plus 250 kcal pe zi</option>
+              <option value="500">Masă (creștere) – plus 500 kcal pe zi</option>
+            </select>
+          </label>
+
+          <div class="actions">
+            <button type="submit" class="btn primary">Salvează profilul</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card result hidden" id="resultCard">
+        <h2>Necesarul tău zilnic</h2>
+        <div class="result-grid">
+          <div>
+            <div class="muted small">Metabolism bazal</div>
+            <div class="big" id="rBmr">–</div>
+          </div>
+          <div>
+            <div class="muted small">Întreținere</div>
+            <div class="big" id="rTdee">–</div>
+          </div>
+          <div class="target">
+            <div class="muted small">Ținta ta zilnică</div>
+            <div class="big" id="rTarget">–</div>
+          </div>
+        </div>
+        <p class="macro-line" id="rMacros"></p>
+        <p id="rPlanNote" class="hint ok hidden"></p>
+        <div class="actions">
+          <button type="button" id="planClear" class="btn ghost hidden">Revino la calculul standard</button>
+        </div>
+        <p class="muted small note">
+          Calcul cu formula Mifflin-St Jeor. Este o estimare, nu o rețetă medicală. Ajustează după cum te simți.
+          Proteinele se calculează după greutate (2 g/kg la slăbit, 1,8 g/kg altfel), grăsimile 25% din calorii, restul carbohidrați.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>Stabilim obiectivul cu AI</h2>
+        <p class="muted small intro">
+          Discută cu asistentul: spune-i ce vrei să faci și cum mănânci de obicei.
+          Îți pune câteva întrebări și îți propune o țintă de calorii și macronutrienți.
+          Când ești mulțumit, apasă „Aplică planul”.
+        </p>
+        <div id="aiChat" class="chat" aria-live="polite"></div>
+        <form id="aiChatForm" class="chat-form" autocomplete="off">
+          <textarea id="aiChatInput" rows="2" maxlength="600" placeholder="Ex: Vreau să slăbesc 5 kg până în martie și merg la sală de 4 ori pe săptămână."></textarea>
+          <div class="actions">
+            <button type="submit" id="aiChatSend" class="btn primary">Trimite</button>
+            <button type="button" id="aiChatReset" class="btn ghost danger">Începe din nou</button>
+          </div>
+        </form>
+        <div id="aiPlanBox" class="ai-plan hidden">
+          <div class="muted small">Propunerea AI</div>
+          <div id="aiPlanValues" class="ai-plan-values"></div>
+          <p id="aiPlanSummary" class="small"></p>
+          <button type="button" id="aiPlanApply" class="btn primary block">Aplică planul</button>
+        </div>
+        <p id="aiChatStatus" class="hint hidden" role="status"></p>
+      </div>
+
+      <div class="card">
+        <h2>Estimare cu AI</h2>
+        <p class="muted small intro">
+          Ca să estimez caloriile dintr-o poză sau dintr-o descriere, am nevoie de o cheie gratuită Google Gemini.
+          O iei de la <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.
+          Cheia rămâne doar în acest browser. Pozele și textul ajung la Google pentru analiză.
+        </p>
+        <label class="field">
+          <span>Cheie API Gemini</span>
+          <input id="aiKey" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false">
+        </label>
+        <label class="field">
+          <span>Model</span>
+          <select id="aiModel">
+            <option value="gemini-3.8-flash">Gemini 3.8 Flash – recomandat</option>
+            <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
+            <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash – mai rapid</option>
+          </select>
+        </label>
+        <div class="actions">
+          <button type="button" id="aiSave" class="btn primary">Salvează cheia</button>
+          <button type="button" id="aiClear" class="btn ghost danger">Șterge cheia</button>
+        </div>
+        <p id="aiProfileStatus" class="hint" role="status"></p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottomnav" aria-label="Navigare">
+    <div class="bottomnav-inner">
+      <button type="button" class="active" data-tab="food"><span class="nav-ico">🍽️</span>Mâncare</button>
+      <button type="button" data-tab="gym"><span class="nav-ico">🏋️</span>Sală</button>
+      <button type="button" data-tab="progress"><span class="nav-ico">📈</span>Progres</button>
+      <button type="button" data-tab="profile"><span class="nav-ico">⚙️</span>Profil</button>
+    </div>
+  </nav>
+
+  <div id="restTimer" class="rest-timer hidden" role="timer" aria-live="off">
+    <span>Pauză: <strong id="restLeft">1:30</strong></span>
+    <button type="button" id="restAdd" class="btn ghost btn-sm">+15s</button>
+    <button type="button" id="restSkip" class="btn ghost btn-sm">Sari peste</button>
+  </div>
+
+  <div id="suppReminder" class="reminder hidden" role="alertdialog" aria-label="Reamintire suplimente">
+    <div class="reminder-ico" aria-hidden="true">💊</div>
+    <div class="reminder-main">
+      <strong>E timpul pentru suplimente</strong>
+      <div class="small muted" id="suppReminderText"></div>
+    </div>
+    <div class="reminder-actions">
+      <button type="button" id="suppReminderDone" class="btn primary btn-sm">Am luat ✓</button>
+      <button type="button" id="suppReminderLater" class="btn ghost btn-sm">Mai târziu</button>
+    </div>
+  </div>
+
+  <div id="photoViewer" class="viewer hidden" role="dialog" aria-label="Poza mâncării">
+    <img id="viewerImg" alt="Poza mâncării">
+  </div>
+
+  <datalist id="exerciseList">
+    <option value="Împins la piept"></option>
+    <option value="Împins cu gantere"></option>
+    <option value="Împins înclinat"></option>
+    <option value="Fluturări cu gantere"></option>
+    <option value="Împins militar"></option>
+    <option value="Dezvoltări umeri cu gantere"></option>
+    <option value="Ridicări laterale"></option>
+    <option value="Tracțiuni la bară"></option>
+    <option value="Ramat cu bara"></option>
+    <option value="Ramat cu gantere"></option>
+    <option value="Tracțiuni la helcometru"></option>
+    <option value="Genuflexiuni"></option>
+    <option value="Fandări"></option>
+    <option value="Presă la picioare"></option>
+    <option value="Extensii cvadriceps"></option>
+    <option value="Flexii biceps femural"></option>
+    <option value="Ridicări pe vârfuri"></option>
+    <option value="Aplecări românești"></option>
+    <option value="Hip thrust"></option>
+    <option value="Biceps cu bara"></option>
+    <option value="Biceps cu gantere"></option>
+    <option value="Ciocane"></option>
+    <option value="Extensii triceps la cablu"></option>
+    <option value="Dips"></option>
+    <option value="Flotări"></option>
+    <option value="Abdomen (crunch)"></option>
+    <option value="Pensă (plank)"></option>
+  </datalist>
+
+  <script src="app.js?v=4"></script>
+</body>
+</html>

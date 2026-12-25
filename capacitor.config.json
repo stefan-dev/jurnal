@@ -1,0 +1,11 @@
+{
+  "appId": "ro.jurnal.app",
+  "appName": "Jurnal",
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_jurnal",
+      "iconColor": "#0b7a59"
+    }
+  }
+}
