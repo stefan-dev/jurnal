@@ -59,6 +59,8 @@
     aiChat: [],
     aiChatProposal: null,
     aiPlan: null,
+    coachChat: [],
+    coachLastCheck: '',
   };
 
   function load() {
@@ -76,6 +78,10 @@
       state.aiChat = Array.isArray(data.aiChat)
         ? data.aiChat.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string')
         : [];
+      state.coachChat = Array.isArray(data.coachChat)
+        ? data.coachChat.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string').slice(-60)
+        : [];
+      state.coachLastCheck = typeof data.coachLastCheck === 'string' ? data.coachLastCheck : '';
       const okPlan = (x) => x && typeof x === 'object' && Number(x.target) > 0;
       state.aiChatProposal = okPlan(data.aiChatProposal)
         ? { target: Math.round(data.aiChatProposal.target), protein: Math.round(data.aiChatProposal.protein) || 0, carbs: Math.round(data.aiChatProposal.carbs) || 0, fat: Math.round(data.aiChatProposal.fat) || 0, summary: String(data.aiChatProposal.summary || '') }
@@ -200,7 +206,9 @@
   const AI_PROMPT = `Ești un nutriționist. Estimează valorile nutriționale pentru mâncarea descrisă sau din poză.
 Utilizatorul scrie de obicei ingredientele cu gramaje (ex: „200 g piept de pui, 150 g orez fiert, 15 g ulei de măsline”). Calculează separat fiecare ingredient pentru gramajul dat (pentru alimentele gătite folosește valorile pentru cel gătit; dacă nu scrie „fiert/copt”, presupune crud), apoi adună totul.
 Dacă nu are gramaje, presupune o porție normală pentru o persoană.
-Reguli: nume scurt în română (maxim 50 de caractere), fără gramaje; caloriile și gramele se rotunjesc la numere întregi; explicația are maximum 10 cuvinte în română (ex: „~450 g: pui, orez fiert, ulei”).
+Dacă primești „Porție sau gramaj aproximativ” (ex: „250 g”, „o farfurie medie”, „jumătate”), folosește-l pentru a estima cantitatea.
+Dacă are poză și nu are gramaje, uită-te atent la poză: identifică felurile de mâncare, estimează masa porției în grame din farfurie și calculează după acea estimare. Spune masa aproximativă în explicație (ex: „~350 g: omletă din 2 ouă, pâine”).
+Reguli: nume scurt în română (maxim 50 de caractere), fără gramaje; caloriile și gramele se rotunjesc la numere întregi; explicația are maximum 12 cuvinte în română.
 Dacă are și poză, verifică descrierea cu poza. Răspunde doar cu JSON conform schemei.`;
 
   const FOOD_SCHEMA = {
@@ -263,7 +271,7 @@ Dacă are și poză, verifică descrierea cu poza. Răspunde doar cu JSON confor
     try { return JSON.parse(clean); } catch (e) { throw new Error('Răspunsul AI nu a putut fi citit. Încearcă din nou.'); }
   }
 
-  async function analyzeFood(description, imageDataUrl, ingredients) {
+  async function analyzeFood(description, imageDataUrl, ingredients, portion) {
     if (!state.ai.key) {
       const e = new Error('Lipsește cheia AI.');
       e.code = 'nokey';
@@ -271,6 +279,7 @@ Dacă are și poză, verifică descrierea cu poza. Răspunde doar cu JSON confor
     }
     const context = [];
     if (ingredients) context.push('Ingrediente: ' + ingredients);
+    if (portion) context.push('Porție sau gramaj aproximativ: ' + portion);
     if (description) context.push('Nume: ' + description);
     const parts = [{ text: AI_PROMPT + (context.length ? '\n' + context.join('\n') : '') }];
     if (imageDataUrl) {
@@ -443,6 +452,7 @@ Reguli:
     $$('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + name));
     $$('.bottomnav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
     window.scrollTo(0, 0);
+    if (name === 'coach') maybeCoachCheckin();
   }
 
   // ================================================================ FOOD
@@ -616,14 +626,14 @@ Reguli:
     el.classList.toggle('hidden', !text);
   }
 
-  async function runFoodAI(description, image, ingredients) {
+  async function runFoodAI(description, image, ingredients, portion) {
     if (aiBusy) return;
     aiBusy = true;
     const btn = $('#aiEstimate');
     btn.disabled = true;
     setAiStatus(image ? 'Analizez poza…' : (ingredients ? 'Calculez din ingrediente…' : 'Estimez…'));
     try {
-      const est = await analyzeFood(description, image, ingredients);
+      const est = await analyzeFood(description, image, ingredients, portion);
       $('#foodName').value = est.name;
       $('#foodCal').value = est.calories;
       $('#foodProt').value = est.protein;
@@ -703,13 +713,18 @@ Reguli:
     $('#aiEstimate').addEventListener('click', () => {
       const ingredients = $('#foodIngredients').value.trim();
       const text = $('#foodName').value.trim();
+      const portion = $('#foodPortion').value.trim();
       if (!ingredients && !text && !pendingPhoto) {
-        alert('Scrie ingredientele cu gramaje (ex: 200 g pui, 150 g orez) sau atașează o poză, apoi apasă Estimează.');
-        $('#foodIngredients').focus();
+        alert('Scrie ce ai mâncat, ingredientele sau atașează o poză, apoi apasă „Estimează cu AI”.');
+        $('#foodName').focus();
         return;
       }
-      runFoodAI(text, pendingPhoto, ingredients);
+      runFoodAI(text, pendingPhoto, ingredients, portion);
     });
+
+    $('#barcodeBtn').addEventListener('click', openBarcode);
+    $('#barcodeClose').addEventListener('click', closeBarcode);
+    $('#barcodeManual').addEventListener('click', () => { closeBarcode(); manualBarcodeEntry(); });
 
     $('#foodPhoto').addEventListener('change', async (e) => {
       const file = e.target.files && e.target.files[0];
@@ -726,7 +741,7 @@ Reguli:
       if (state.ai.key) {
         $('#mealSelect').value = '';
         syncMealUI();
-        runFoodAI($('#foodName').value.trim(), pendingPhoto, $('#foodIngredients').value.trim());
+        runFoodAI($('#foodName').value.trim(), pendingPhoto, $('#foodIngredients').value.trim(), $('#foodPortion').value.trim());
       } else {
         setAiStatus('Poza e atașată. Pentru estimare din poză, adaugă cheia AI în tabul Profil.', 'warn');
       }
@@ -850,6 +865,122 @@ Reguli:
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') $('#photoViewer').classList.add('hidden');
     });
+  }
+
+  // ---- barcode (OpenFoodFacts: bază gratuită, fără cheie)
+  let barcodeStream = null;
+  let barcodeTimer = null;
+  let barcodeBusy = false;
+
+  function stopBarcodeCamera() {
+    if (barcodeTimer) { clearInterval(barcodeTimer); barcodeTimer = null; }
+    if (barcodeStream) {
+      barcodeStream.getTracks().forEach((t) => { try { t.stop(); } catch (e) { /* ignoră */ } });
+      barcodeStream = null;
+    }
+    const video = $('#barcodeVideo');
+    if (video) video.srcObject = null;
+  }
+
+  function closeBarcode() {
+    stopBarcodeCamera();
+    $('#barcodeModal').classList.add('hidden');
+  }
+
+  function manualBarcodeEntry() {
+    const code = prompt('Scrie codul de bare de pe ambalaj (numerele de sub bare):');
+    if (code === null) return;
+    lookupBarcode(code);
+  }
+
+  async function openBarcode() {
+    const modal = $('#barcodeModal');
+    const status = $('#barcodeStatus');
+    const canScan = ('BarcodeDetector' in window) && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function';
+    if (!canScan) { manualBarcodeEntry(); return; }
+    modal.classList.remove('hidden');
+    status.textContent = 'Pornesc camera…';
+    try {
+      const detector = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'] });
+      barcodeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      const video = $('#barcodeVideo');
+      video.srcObject = barcodeStream;
+      await video.play().catch(() => {});
+      status.textContent = 'Îndreaptă camera spre codul de bare.';
+      let last = 0;
+      barcodeTimer = setInterval(async () => {
+        if (Date.now() - last < 250) return;
+        last = Date.now();
+        try {
+          const codes = await detector.detect(video);
+          if (codes && codes.length && codes[0].rawValue) {
+            const code = codes[0].rawValue;
+            stopBarcodeCamera();
+            modal.classList.add('hidden');
+            lookupBarcode(code);
+          }
+        } catch (e) { /* încearcă din nou */ }
+      }, 300);
+    } catch (e) {
+      stopBarcodeCamera();
+      modal.classList.add('hidden');
+      status.textContent = '';
+      manualBarcodeEntry();
+    }
+  }
+
+  async function lookupBarcode(code) {
+    if (barcodeBusy) return;
+    code = String(code || '').replace(/\D/g, '');
+    if (code.length < 8) { alert('Codul de bare nu pare corect. Scrie toate cifrele.'); return; }
+    barcodeBusy = true;
+    setAiStatus('Caut produsul după codul de bare…');
+    try {
+      const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_ro,brands,nutriments,serving_quantity`);
+      if (!res.ok) throw new Error('offline');
+      const data = await res.json();
+      if (!data || data.status !== 1 || !data.product) {
+        setAiStatus('Nu am găsit produsul în baza de date. Scrie numele și valorile de pe etichetă.', 'warn');
+        return;
+      }
+      const p = data.product;
+      const n = p.nutriments || {};
+      const name = String(p.product_name_ro || p.product_name || '').trim();
+      if (!name) { setAiStatus('Produsul nu are nume în baza de date. Scrie-l tu.', 'warn'); return; }
+      const kcal100 = Number(n['energy-kcal_100g'] != null ? n['energy-kcal_100g'] : (Number(n.energy_100g) || 0) / 4.184);
+      const prot100 = Number(n.proteins_100g) || 0;
+      const carb100 = Number(n.carbohydrates_100g) || 0;
+      const fat100 = Number(n.fat_100g) || 0;
+      if (!(kcal100 > 0)) { setAiStatus('Produsul nu are calorii în baza de date. Scrie valorile de pe etichetă.', 'warn'); return; }
+      let grams = 0;
+      const m = /(\d+(?:[.,]\d+)?)\s*(g|gr|grame|gram)\b/i.exec($('#foodPortion').value);
+      if (m) grams = Number(m[1].replace(',', '.'));
+      if (!(grams > 0)) {
+        const def = Math.round(Number(p.serving_quantity) || 100) || 100;
+        const ans = prompt(`Produs: ${name}\nCâte grame ai mâncat? (100 g = porție standard)`, String(def));
+        if (ans === null) return;
+        grams = Number(String(ans).replace(',', '.'));
+      }
+      if (!(grams > 0)) {
+        setAiStatus('Scrie câte grame ai mâncat la „Porție sau gramaj aproximativ” și încearcă din nou.', 'warn');
+        return;
+      }
+      const q = grams / 100;
+      const brand = String(p.brands || '').trim();
+      const fullName = (name + (brand ? ' (' + brand.split(',')[0].trim() + ')' : '')).slice(0, 60);
+      $('#foodName').value = fullName;
+      $('#foodCal').value = Math.round(kcal100 * q);
+      $('#foodProt').value = Math.round(prot100 * q);
+      $('#foodCarb').value = Math.round(carb100 * q);
+      $('#foodFat').value = Math.round(fat100 * q);
+      $('#mealSelect').value = '';
+      syncMealUI();
+      setAiStatus(`Din codul de bare: ${name} · ${formatQty(grams)} g. Verifică valorile și adaugă.`, 'ok');
+    } catch (e) {
+      setAiStatus('Nu am putut căuta produsul (verifică internetul). Scrie numele și valorile de pe etichetă.', 'warn');
+    } finally {
+      barcodeBusy = false;
+    }
   }
 
   // ================================================================ WORKOUTS
@@ -1318,7 +1449,7 @@ Reguli:
       } else if (!healthAvailable) {
         text = 'Health Connect nu e disponibil pe acest telefon. Scrie pașii manual.';
       } else if (healthGranted) {
-        text = 'Health Connect nu are încă pași azi. Activează sincronizarea pașilor în aplicația de sănătate a telefonului sau scrie-i manual.';
+        text = 'Ai dat accesul, dar Health Connect nu are încă pași azi. Deschide aplicația de sănătate a telefonului (de ex. Samsung Health) → Setări → Health Connect și pornește sincronizarea pașilor, apoi apasă „Verifică din nou”.';
         showConnect = true;
       } else {
         text = 'Conectează Health Connect ca să vezi pașii de azi automat, sau scrie-i manual.';
@@ -1327,6 +1458,8 @@ Reguli:
     }
     hint.textContent = text;
     if (row) row.classList.toggle('hidden', !showConnect);
+    const btn = $('#stepsConnect');
+    if (btn) btn.textContent = (healthGranted && !stepsFromHealth) ? 'Verifică din nou pașii din Health Connect' : 'Conectează pașii din telefon (Health Connect)';
   }
 
   async function refreshHealthSteps() {
@@ -1372,7 +1505,7 @@ Reguli:
       if (!healthGranted) {
         alert('Nu ai dat accesul la pași. Poți încerca din nou sau îi poți scrie manual.');
       } else if (!stepsFromHealth) {
-        alert('Health Connect nu are încă pași azi. Activează sincronizarea pașilor în aplicația de sănătate a telefonului (de exemplu Samsung Health → Setări → Health Connect), apoi apasă din nou.');
+        alert('Ai dat accesul, dar Health Connect nu are încă pași azi.\n\nDeschide aplicația de sănătate a telefonului (de exemplu Samsung Health) → Setări → Health Connect și pornește sincronizarea pașilor. Apoi revino aici și apasă „Verifică din nou”.');
       }
     } catch (e) {
       alert('Nu am putut deschide Health Connect: ' + (e && e.message ? e.message : 'eroare'));
@@ -1600,8 +1733,14 @@ Reguli:
 
   function initWater() {
     renderWater();
-    $$('[data-water-add]').forEach((btn) => {
-      btn.addEventListener('click', () => addWater(Number(btn.dataset.waterAdd)));
+    $('#waterForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = $('#waterInput');
+      const ml = Math.round(Number(input.value));
+      if (!(ml > 0)) { input.focus(); return; }
+      addWater(ml);
+      input.value = '';
+      input.blur();
     });
     $('#waterReset').addEventListener('click', () => {
       if (!waterToday()) return;
@@ -1942,6 +2081,209 @@ Reguli: dacă lipsesc datele (de exemplu nu are țintă sau nu are antrenamente)
     $('#weeklyBtn').addEventListener('click', generateWeekly);
   }
 
+  // ================================================================ COACH
+  const COACH_SYSTEM = `Ești un coach personal de nutriție și sală. Vorbești în română simplă, prietenos și practic.
+Primești datele reale ale utilizatorului pentru ziua de azi: ținta, ce a mâncat, macronutrienții, apa, pașii, antrenamentele și suplimentele.
+Reguli:
+- Răspunde scurt: maximum 80 de cuvinte, fără liste lungi.
+- Folosește datele reale (numerele) și spune concret ce mai are de făcut azi: mese, apă, pași, antrenament, suplimente.
+- Dacă întreabă ce să mănânce, propune 1–2 variante simple, cu estimare de calorii și proteină, care se potrivesc cu ce i-a mai rămas din țintă.
+- Încurajează, nu critica. Nu inventa cifre pe care nu le ai.
+- Nu da sfaturi medicale; dacă apar dureri sau probleme de sănătate, spune să întrebe medicul. Fără diete minune.
+- Răspunde doar cu JSON conform schemei.`;
+
+  const COACH_SCHEMA = {
+    type: 'OBJECT',
+    properties: { raspuns: { type: 'STRING' } },
+    required: ['raspuns'],
+  };
+
+  let coachBusy = false;
+
+  function coachStatus(text, kind) {
+    const el = $('#coachStatus');
+    if (!el) return;
+    el.className = 'hint' + (kind ? ' ' + kind : '');
+    el.textContent = text || '';
+    el.classList.toggle('hidden', !text);
+  }
+
+  function coachTodayText() {
+    const today = todayStr();
+    const lines = [];
+    if (state.profile) {
+      const eff = effectiveTargets(state.profile);
+      lines.push(`Ținta zilnică: ${eff.target} kcal; proteine ${eff.macros.protein} g, carbohidrați ${eff.macros.carbs} g, grăsimi ${eff.macros.fat} g.`);
+    } else {
+      lines.push('Profilul nu este completat, deci nu există țintă zilnică.');
+    }
+    const t = dayTotals(today);
+    const items = state.foods.filter((f) => f.date === today).sort((a, b) => a.createdAt - b.createdAt);
+    if (t.count) {
+      lines.push(`Mâncat azi: ${t.kcal} kcal din ${t.count} intrări; proteine ${t.protein} g, carbohidrați ${t.carbs} g, grăsimi ${t.fat} g.`);
+      lines.push('Mese azi: ' + items.map((f) => `${f.name} (${f.calories} kcal)`).join('; ').slice(0, 600) + '.');
+    } else {
+      lines.push('Mâncat azi: nimic înregistrat încă.');
+    }
+    if (state.profile) {
+      const eff = effectiveTargets(state.profile);
+      const rem = eff.target - t.kcal;
+      lines.push(rem >= 0 ? `Calorii rămase: ${rem} kcal.` : `Peste țintă cu ${-rem} kcal.`);
+    }
+    const ml = waterToday();
+    lines.push(`Apă azi: ${ml} ml din ${WATER_TARGET} ml (mai are ${Math.max(0, WATER_TARGET - ml)} ml).`);
+    lines.push(`Pași azi: ${stepsToday()} din ${STEPS_TARGET}.`);
+    const ws = state.workouts.filter((w) => w.date === today);
+    lines.push(ws.length ? `Antrenament azi: ${ws.map((w) => (w.exercises || []).map((x) => x.name).join(', ')).join(' | ').slice(0, 200)}.` : 'Antrenament azi: niciunul înregistrat.');
+    const supps = state.supplements;
+    if (supps.length) {
+      const pending = supps.filter((s) => !suppTakenToday(s)).map((s) => s.name);
+      lines.push(`Suplimente: ${supps.length - pending.length} din ${supps.length} luate azi.` + (pending.length ? ` De luat: ${pending.join(', ')}.` : ''));
+    } else {
+      lines.push('Suplimente: niciunul adăugat.');
+    }
+    return lines.join('\n');
+  }
+
+  function localCheckinText() {
+    const today = todayStr();
+    const parts = [];
+    if (state.profile) {
+      const eff = effectiveTargets(state.profile);
+      const t = dayTotals(today);
+      const rem = eff.target - t.kcal;
+      parts.push(t.count ? `Ai mâncat ${t.kcal} kcal; mai ai ${Math.max(0, rem)} kcal până la țintă.` : `Nu ai înregistrat nicio masă azi. Ținta este ${eff.target} kcal.`);
+    } else {
+      parts.push('Nu ai profilul completat, așa că nu am ținta de calorii.');
+    }
+    const ml = waterToday();
+    parts.push(ml >= WATER_TARGET ? `Apă: ${ml} ml, ținta este atinsă.` : `Apă: ${ml} ml din ${WATER_TARGET} ml; mai ai ${WATER_TARGET - ml} ml.`);
+    const st = stepsToday();
+    parts.push(st >= STEPS_TARGET ? `Pași: ${st}, ținta este atinsă.` : `Pași: ${st} din ${STEPS_TARGET}.`);
+    const ws = state.workouts.filter((w) => w.date === today);
+    if (ws.length) parts.push('Ai antrenament înregistrat azi.');
+    if (state.supplements.length) {
+      const pending = state.supplements.filter((s) => !suppTakenToday(s));
+      if (pending.length) parts.push('Suplimente de luat: ' + pending.map((s) => s.name).join(', ') + '.');
+    }
+    return 'Verificarea zilei: ' + parts.join(' ');
+  }
+
+  function renderCoach() {
+    const box = $('#coachChat');
+    if (!box) return;
+    if (!state.coachChat.length) {
+      box.innerHTML = '<p class="chat-empty muted small">Apasă „Verifică-mă acum” sau scrie ceva coach-ului.</p>';
+    } else {
+      box.innerHTML = state.coachChat.map((m) =>
+        `<div class="bubble ${m.role === 'user' ? 'user' : 'assistant'}">${esc(m.text)}</div>`
+      ).join('');
+    }
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function coachReply(userText) {
+    const history = state.coachChat.slice(-12).map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.text }],
+    }));
+    const context = 'Datele de azi ale utilizatorului:\n' + coachTodayText();
+    let contents;
+    if (userText) {
+      history.push({ role: 'user', parts: [{ text: userText }] });
+      contents = history;
+    } else {
+      contents = history.concat([{ role: 'user', parts: [{ text: 'Verifică-mi ziua de azi: spune-mi scurt ce am făcut bine și ce mai am de făcut (mese, apă, pași, antrenament, suplimente).' }] }]);
+    }
+    return await aiJson(contents, COACH_SCHEMA, COACH_SYSTEM + '\n\n' + context);
+  }
+
+  async function sendCoach(text, opts) {
+    const isCheck = !!(opts && opts.check);
+    if (coachBusy) return;
+    if (!state.ai.key) {
+      if (isCheck) {
+        state.coachChat.push({ role: 'assistant', text: localCheckinText() });
+        state.coachLastCheck = todayStr();
+        if (state.coachChat.length > 60) state.coachChat = state.coachChat.slice(-60);
+        save();
+        renderCoach();
+        return;
+      }
+      coachStatus('Adaugă întâi cheia AI în tabul Profil, apoi poți vorbi cu coach-ul.', 'warn');
+      return;
+    }
+    coachBusy = true;
+    const sendBtn = $('#coachSend');
+    if (sendBtn) sendBtn.disabled = true;
+    coachStatus(isCheck ? 'Verific ziua…' : 'Scriu răspunsul…');
+    if (text) { state.coachChat.push({ role: 'user', text }); save(); renderCoach(); }
+    try {
+      const obj = await coachReply(text);
+      const reply = String(obj.raspuns || '').trim();
+      if (!reply) throw new Error('AI nu a răspuns. Încearcă din nou.');
+      state.coachChat.push({ role: 'assistant', text: reply.slice(0, 1500) });
+      if (state.coachChat.length > 60) state.coachChat = state.coachChat.slice(-60);
+      if (isCheck) state.coachLastCheck = todayStr();
+      save();
+      coachStatus('');
+    } catch (err) {
+      if (text) {
+        state.coachChat.pop();
+        const inp = $('#coachInput');
+        if (inp && !inp.value) inp.value = text;
+        save();
+        renderCoach();
+      }
+      coachStatus(aiErrorMessage(err), 'warn');
+    } finally {
+      coachBusy = false;
+      if (sendBtn) sendBtn.disabled = false;
+      renderCoach();
+    }
+  }
+
+  function maybeCoachCheckin() {
+    const today = todayStr();
+    if (state.coachLastCheck === today) return;
+    if (!state.ai.key && !state.profile) return;
+    sendCoach('', { check: true });
+  }
+
+  function initCoach() {
+    renderCoach();
+    $('#coachForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (coachBusy) return;
+      const input = $('#coachInput');
+      const text = input.value.trim();
+      if (!text) { input.focus(); return; }
+      input.value = '';
+      sendCoach(text);
+    });
+    $('#coachInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        $('#coachForm').requestSubmit();
+      }
+    });
+    $('#coachCheck').addEventListener('click', () => sendCoach('', { check: true }));
+    $('#coachReset').addEventListener('click', () => {
+      if (state.coachChat.length && !confirm('Ștergi conversația cu coach-ul?')) return;
+      state.coachChat = [];
+      state.coachLastCheck = '';
+      save();
+      coachStatus('');
+      renderCoach();
+    });
+    $$('[data-coach-q]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (coachBusy) return;
+        sendCoach(btn.dataset.coachQ);
+      });
+    });
+  }
+
   // ================================================================ INIT
   function init() {
     load();
@@ -1964,6 +2306,7 @@ Reguli: dacă lipsesc datele (de exemplu nu are țintă sau nu are antrenamente)
     renderWorkouts();
     renderProfile();
     renderChat();
+    initCoach();
     initProgress();
     initWater();
     initStepsSupps();

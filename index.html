@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b7a59">
   <title>Jurnalul meu – Calorii & Sală</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 
@@ -70,6 +70,79 @@
         <p id="overHint" class="hint warn hidden"></p>
       </div>
 
+      <div class="card food-add" id="foodAddCard">
+        <div class="card-head">
+          <h2>Adaugă mâncare</h2>
+          <span class="chip">Azi</span>
+        </div>
+        <form id="foodForm" autocomplete="off">
+          <label class="field">
+            <span>Ce ai mâncat?</span>
+            <input id="foodName" type="text" placeholder="Ex: Piept de pui cu orez" maxlength="60">
+          </label>
+
+          <label class="field">
+            <span>Ingrediente cu gramaje (dacă gătești tu)</span>
+            <textarea id="foodIngredients" rows="2" maxlength="500" placeholder="Ex: 200 g piept de pui, 150 g orez fiert, 15 g ulei de măsline"></textarea>
+          </label>
+
+          <label class="field">
+            <span>Porție sau gramaj aproximativ (opțional)</span>
+            <input id="foodPortion" type="text" maxlength="80" placeholder="Ex: 250 g, o farfurie medie, jumătate de porție">
+          </label>
+
+          <div class="photo-row">
+            <label class="btn ghost photo-btn">
+              📷 Poză
+              <input id="foodPhoto" type="file" accept="image/*" hidden>
+            </label>
+            <button type="button" id="barcodeBtn" class="btn ghost photo-btn">🏷️ Cod de bare</button>
+            <div id="photoPreviewWrap" class="photo-preview hidden">
+              <img id="photoPreview" alt="Previzualizare poză">
+              <button type="button" id="photoRemove" class="icon-btn" title="Scoate poza" aria-label="Scoate poza">✕</button>
+            </div>
+          </div>
+
+          <button type="button" id="aiEstimate" class="btn accent block ai-btn" title="Estimează caloriile cu AI">✨ Estimează cu AI</button>
+          <p class="hint">
+            Scrie ce mănânci, cu grame dacă știi, adaugă o poză sau scanează codul de bare.
+            AI calculează caloriile și macronutrienții, iar tu poți corecta valorile înainte de a adăuga.
+          </p>
+
+          <label class="field">
+            <span>Masă obișnuită (opțional)</span>
+            <div class="row">
+              <select id="mealSelect" aria-label="Masă obișnuită"></select>
+              <button type="button" id="mealDelete" class="btn ghost danger hidden">Șterge</button>
+            </div>
+          </label>
+
+          <div class="row2">
+            <label class="field hidden" id="qtyWrap">
+              <span>Porții</span>
+              <input id="foodQty" type="number" inputmode="decimal" step="0.25" min="0.25" value="1">
+            </label>
+            <label class="field">
+              <span>Calorii (kcal)</span>
+              <input id="foodCal" type="number" inputmode="numeric" step="1" min="0" placeholder="Ex: 550">
+            </label>
+          </div>
+
+          <div class="row3 macro-inputs">
+            <label class="mini"><span>Proteine (g)</span><input id="foodProt" type="number" inputmode="numeric" step="1" min="0" placeholder="opțional"></label>
+            <label class="mini"><span>Carbohidrați (g)</span><input id="foodCarb" type="number" inputmode="numeric" step="1" min="0" placeholder="opțional"></label>
+            <label class="mini"><span>Grăsimi (g)</span><input id="foodFat" type="number" inputmode="numeric" step="1" min="0" placeholder="opțional"></label>
+          </div>
+
+          <p id="aiStatus" class="hint hidden" role="status"></p>
+
+          <div class="actions">
+            <button type="submit" class="btn primary">Adaugă</button>
+            <button type="button" id="saveMealBtn" class="btn ghost">Salvează ca masă obișnuită</button>
+          </div>
+        </form>
+      </div>
+
       <div class="card steps-card">
         <div class="steps-top">
           <div class="steps-info">
@@ -105,12 +178,11 @@
           <div class="steps-ico water-ico" aria-hidden="true">💧</div>
         </div>
         <div class="progress water-bar"><div id="waterBar" class="progress-fill water"></div></div>
-        <div class="steps-actions water-actions">
-          <button type="button" class="chip-btn water-chip" data-water-add="250">+250 ml</button>
-          <button type="button" class="chip-btn water-chip" data-water-add="500">+500 ml</button>
-          <button type="button" class="chip-btn water-chip" data-water-add="750">+750 ml</button>
-        </div>
-        <p class="hint">Un pahar = 250 ml. <button type="button" class="link" id="waterReset">Resetează apa de azi</button></p>
+        <form id="waterForm" class="water-add" autocomplete="off">
+          <input id="waterInput" type="number" inputmode="numeric" min="1" step="1" placeholder="Cât ai băut (ml)" aria-label="Câtă apă ai băut (ml)">
+          <button type="submit" class="btn primary">Adaugă</button>
+        </form>
+        <p class="hint">Scrie exact câtă apă ai băut. <button type="button" class="link" id="waterReset">Resetează apa de azi</button></p>
       </div>
 
       <div class="card supp-card">
@@ -126,66 +198,6 @@
           <button type="submit" class="btn primary btn-sm">Adaugă</button>
         </form>
         <p class="hint">Îți amintesc la ora setată: o fereastră cât timp pagina e deschisă, iar pe telefon și o notificare.</p>
-      </div>
-
-      <div class="card">
-        <h2>Adaugă mâncare</h2>
-        <form id="foodForm" autocomplete="off">
-          <div class="field">
-            <span>Nume</span>
-            <input id="foodName" type="text" placeholder="Ex: Piept de pui cu orez" maxlength="60">
-          </div>
-
-          <div class="field">
-            <span>Ingrediente cu gramaje</span>
-            <textarea id="foodIngredients" rows="2" maxlength="500" placeholder="Ex: 200 g piept de pui, 150 g orez fiert, 15 g ulei de măsline"></textarea>
-            <button type="button" id="aiEstimate" class="btn ghost ai-btn block" title="Estimează caloriile cu AI">✨ Estimează caloriile cu AI</button>
-            <p class="hint">Scrie ce mănânci, cu grame dacă știi. AI calculează caloriile și macronutrienții din ingrediente sau din poză. Nu trebuie să știi caloriile.</p>
-          </div>
-
-          <div class="field">
-            <span>Masă obișnuită (opțional)</span>
-            <div class="row">
-              <select id="mealSelect" aria-label="Masă obișnuită"></select>
-              <button type="button" id="mealDelete" class="btn ghost danger hidden">Șterge</button>
-            </div>
-          </div>
-
-          <div class="row2">
-            <label class="field hidden" id="qtyWrap">
-              <span>Porții</span>
-              <input id="foodQty" type="number" inputmode="decimal" step="0.25" min="0.25" value="1">
-            </label>
-            <label class="field">
-              <span>Calorii (kcal)</span>
-              <input id="foodCal" type="number" inputmode="numeric" step="1" min="0" placeholder="Ex: 550">
-            </label>
-          </div>
-
-          <div class="row3 macro-inputs">
-            <label class="mini"><span>Proteine (g)</span><input id="foodProt" type="number" inputmode="numeric" step="1" min="0" placeholder="opțional"></label>
-            <label class="mini"><span>Carbohidrați (g)</span><input id="foodCarb" type="number" inputmode="numeric" step="1" min="0" placeholder="opțional"></label>
-            <label class="mini"><span>Grăsimi (g)</span><input id="foodFat" type="number" inputmode="numeric" step="1" min="0" placeholder="opțional"></label>
-          </div>
-
-          <div class="photo-row">
-            <label class="btn ghost photo-btn">
-              📷 Adaugă poză
-              <input id="foodPhoto" type="file" accept="image/*" hidden>
-            </label>
-            <div id="photoPreviewWrap" class="photo-preview hidden">
-              <img id="photoPreview" alt="Previzualizare poză">
-              <button type="button" id="photoRemove" class="icon-btn" title="Scoate poza" aria-label="Scoate poza">✕</button>
-            </div>
-          </div>
-
-          <p id="aiStatus" class="hint hidden" role="status"></p>
-
-          <div class="actions">
-            <button type="submit" class="btn primary">Adaugă</button>
-            <button type="button" id="saveMealBtn" class="btn ghost">Salvează ca masă obișnuită</button>
-          </div>
-        </form>
       </div>
 
       <div class="card">
@@ -261,6 +273,37 @@
           <ul id="weeklyTips" class="tips"></ul>
           <p id="weeklyWhen" class="muted small weekly-when"></p>
         </div>
+      </div>
+    </section>
+
+    <!-- ================= COACH ================= -->
+    <section id="tab-coach" class="tab">
+      <div class="card coach-card">
+        <div class="card-head">
+          <div class="coach-title">
+            <span class="coach-avatar" aria-hidden="true">🤖</span>
+            <div>
+              <h2>Coach-ul tău</h2>
+              <span class="muted small">Verifică-ți ziua și cere sfaturi</span>
+            </div>
+          </div>
+          <button type="button" id="coachReset" class="icon-btn" title="Șterge conversația" aria-label="Șterge conversația">🗑</button>
+        </div>
+        <div id="coachChat" class="chat coach-chat" aria-live="polite"></div>
+        <div class="quick-row">
+          <button type="button" class="chip-btn" data-coach-q="Ce mai am de făcut azi?">Ce mai am de făcut azi?</button>
+          <button type="button" class="chip-btn" data-coach-q="Ce pot mânca la următoarea masă?">Ce să mănânc?</button>
+          <button type="button" class="chip-btn" data-coach-q="Dă-mi un sfat pentru pași și apă.">Sfat pași și apă</button>
+        </div>
+        <form id="coachForm" class="chat-form" autocomplete="off">
+          <textarea id="coachInput" rows="2" maxlength="600" placeholder="Scrie-i coach-ului: cum te simți, ce ai mâncat, ce vrei să faci…"></textarea>
+          <div class="actions">
+            <button type="submit" id="coachSend" class="btn primary">Trimite</button>
+            <button type="button" id="coachCheck" class="btn ghost">Verifică-mă acum</button>
+          </div>
+        </form>
+        <p id="coachStatus" class="hint hidden" role="status"></p>
+        <p class="hint">Coach-ul vede mesele, apa, pașii și antrenamentele tale de azi. Are nevoie de cheia AI din Profil. Datele ajung la Google Gemini.</p>
       </div>
     </section>
 
@@ -408,6 +451,7 @@
       <button type="button" class="active" data-tab="food"><span class="nav-ico">🍽️</span>Mâncare</button>
       <button type="button" data-tab="gym"><span class="nav-ico">🏋️</span>Sală</button>
       <button type="button" data-tab="progress"><span class="nav-ico">📈</span>Progres</button>
+      <button type="button" data-tab="coach"><span class="nav-ico">🤖</span>Coach</button>
       <button type="button" data-tab="profile"><span class="nav-ico">⚙️</span>Profil</button>
     </div>
   </nav>
@@ -432,6 +476,18 @@
 
   <div id="photoViewer" class="viewer hidden" role="dialog" aria-label="Poza mâncării">
     <img id="viewerImg" alt="Poza mâncării">
+  </div>
+
+  <div id="barcodeModal" class="scanner hidden" role="dialog" aria-label="Scanează codul de bare">
+    <div class="scanner-box">
+      <video id="barcodeVideo" playsinline muted></video>
+      <div class="scanner-frame" aria-hidden="true"></div>
+      <p id="barcodeStatus" class="scanner-status" role="status">Îndreaptă camera spre codul de bare.</p>
+      <div class="actions">
+        <button type="button" id="barcodeManual" class="btn ghost">Scrie codul manual</button>
+        <button type="button" id="barcodeClose" class="btn primary">Închide</button>
+      </div>
+    </div>
   </div>
 
   <datalist id="exerciseList">
@@ -464,6 +520,6 @@
     <option value="Pensă (plank)"></option>
   </datalist>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
